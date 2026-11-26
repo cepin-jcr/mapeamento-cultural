@@ -1,4 +1,4 @@
-/* Design System for Mapeamento Cultural - Solid & Professional Green Palette */
+/* Design System for Mapeamento Cultural - Solid & Professional Orange Palette (RGB 239, 122, 64 - #ef7a40) */
 
 :root {
   /* Base colors */
@@ -13,14 +13,14 @@
   --popover: 0 0% 100%;
   --popover-foreground: 0 0% 15%;
 
-  /* Primary - Elegant Green #5B8C5A */
-  --primary: 119 22% 45%;
+  /* Primary - RGB(239, 122, 64) #ef7a40 */
+  --primary: 20 85% 59%;
   --primary-foreground: 0 0% 100%;
-  --primary-glow: 119 22% 52%;
+  --primary-glow: 20 85% 66%;
 
-  /* Secondary - Soft Green #B8D8BA */
-  --secondary: 123 29% 75%;
-  --secondary-foreground: 119 22% 20%;
+  /* Secondary - Soft Warm Accent */
+  --secondary: 20 70% 90%;
+  --secondary-foreground: 20 85% 25%;
 
   /* Muted colors */
   --muted: 37 15% 90%;
@@ -40,19 +40,19 @@
   --success-foreground: 0 0% 100%;
 
   /* UI elements */
-  --border: 119 15% 85%;
-  --input: 119 15% 90%;
-  --ring: 119 22% 45%;
+  --border: 20 18% 86%;
+  --input: 20 18% 90%;
+  --ring: 20 85% 59%;
 
   /* Gradients */
-  --gradient-primary: linear-gradient(135deg, hsl(119 22% 45%), hsl(123 29% 65%));
-  --gradient-hero: linear-gradient(135deg, hsl(119 22% 45%), hsl(123 29% 55%), hsl(45 90% 65%));
-  --gradient-card: linear-gradient(145deg, hsl(0 0% 100%), hsl(123 29% 75% / 0.15));
+  --gradient-primary: linear-gradient(135deg, hsl(20 85% 59%), hsl(20 85% 70%));
+  --gradient-hero: linear-gradient(135deg, hsl(20 85% 59%), hsl(20 85% 65%), hsl(45 90% 65%));
+  --gradient-card: linear-gradient(145deg, hsl(0 0% 100%), hsl(20 85% 59% / 0.08));
 
-  /* Shadows - matched to Carnaval Feminino */
-  --shadow-carnival: 0 10px 30px -10px hsl(119 22% 45% / 0.25);
-  --shadow-soft: 0 4px 20px -8px hsl(119 22% 45% / 0.15);
-  --shadow-glow: 0 0 30px hsl(119 22% 52% / 0.3);
+  /* Shadows */
+  --shadow-carnival: 0 10px 30px -10px hsl(20 85% 59% / 0.25);
+  --shadow-soft: 0 4px 20px -8px hsl(20 85% 59% / 0.15);
+  --shadow-glow: 0 0 30px hsl(20 85% 66% / 0.35);
 
   /* Border Radius - Strictly 0.75rem to avoid capsule look */
   --radius: 0.75rem;

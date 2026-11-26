@@ -558,32 +558,52 @@
         }
       }
 
-      // Se vazio ou offline, carrega do arquivo data/agentes_extra.json
-      if (loaded.length === 0) {
-        try {
-          const res = await fetch('../data/agentes_extra.json');
-          if (res.ok) {
-            const raw = await res.json();
-            if (raw && typeof raw === 'object') {
-              loaded = Object.keys(raw).map(key => {
-                const item = raw[key];
-                return {
+      // 2. Acervo complementar de agentes (data/agentes_extra.json) mesclado sem duplicatas
+      try {
+        const res = await fetch('../data/agentes_extra.json');
+        if (res.ok) {
+          const raw = await res.json();
+          if (raw && typeof raw === 'object') {
+            function slugifyLocal(text) {
+              if(!text) return '';
+              return text.toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-+/, '').replace(/-+$/, '');
+            }
+
+            const existingSlugs = new Set(loaded.map(a => slugifyLocal(a.nome)));
+            const existingNames = new Set(loaded.map(a => (a.nome || '').toLowerCase().trim()));
+
+            Object.keys(raw).forEach(key => {
+              const item = raw[key];
+              const nome = item.nome_original || item.nome || key;
+              const slugKey = slugifyLocal(key);
+              const slugNome = slugifyLocal(nome);
+              const lowerNome = (nome || '').toLowerCase().trim();
+
+              if (!existingSlugs.has(slugKey) && !existingSlugs.has(slugNome) && !existingNames.has(lowerNome)) {
+                existingSlugs.add(slugKey);
+                existingSlugs.add(slugNome);
+                existingNames.add(lowerNome);
+
+                loaded.push({
                   id: key,
                   ...item,
-                  nome: item.nome_original || item.nome || key,
+                  nome: nome,
                   bio: extrairBio(item),
                   area: item.linguagens || item.area || 'Diversos',
                   foto: item.foto || (item.fotos_galeria && item.fotos_galeria[0]) || null,
                   municipio: item.municipio || item.cidade || 'Jacareí',
                   projeto_mulheres: !!(item.projeto_mulheres || item.mulheres_na_musica)
-                };
-              });
-            }
+                });
+              }
+            });
           }
-        } catch (errFallback) {
-          console.warn("Falha no fallback de agentes:", errFallback);
         }
+      } catch (errExtra) {
+        console.warn("Falha ao carregar acervo complementar de agentes:", errExtra);
       }
+
+      // Ordena alfabeticamente pelo nome para exibição consistente
+      loaded.sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' }));
 
       if (loaded.length > 0) {
         todosAgentes = loaded;

@@ -214,19 +214,19 @@ const initSupabaseUI = async () => {
         const dot = document.getElementById('apiStatusDot');
         const text = document.getElementById('apiStatusText');
         if (badge && dot && text) {
-            badge.style.background = '#5b8c5a22';
-            badge.style.color = '#5b8c5a';
-            dot.style.background = '#5b8c5a';
+            badge.style.background = '#ef7a4022';
+            badge.style.color = '#ef7a40';
+            dot.style.background = '#ef7a40';
             text.innerText = 'API Conectada';
         }
 
         const fixedBadge = document.getElementById('fixedApiStatus');
         if (fixedBadge) {
-            fixedBadge.style.border = '1px solid rgba(91, 140, 90, 0.3)';
+            fixedBadge.style.border = '1px solid rgba(239, 122, 64, 0.3)';
             fixedBadge.style.background = 'rgba(255, 255, 255, 0.95)';
             fixedBadge.innerHTML = `
-                <span style="width: 10px; height: 10px; border-radius: 50%; background: #5b8c5a; display: inline-block; animation: pulseFixed 2s infinite;"></span>
-                <span style="color: #5b8c5a;"> API Conectada</span>
+                <span style="width: 10px; height: 10px; border-radius: 50%; background: #ef7a40; display: inline-block; animation: pulseFixed 2s infinite;"></span>
+                <span style="color: #ef7a40;"> API Conectada</span>
             `;
         }
     };
@@ -308,7 +308,7 @@ window.toggleDestaque = async (id, checkbox, cardElement) => {
         if (error) throw error;
         
         if(checkbox.checked) {
-            cardElement.style.borderColor = '#5B8C5A';
+            cardElement.style.borderColor = '#ef7a40';
         } else {
             cardElement.style.borderColor = '#eee';
         }

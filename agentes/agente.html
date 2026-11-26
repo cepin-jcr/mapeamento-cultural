@@ -435,7 +435,7 @@
         ]);
         
         supaData = agentData;
-        extraData = extraRes[slug] || extraRes[slugify(slug)] || (paramId ? extraRes['agente-' + paramId] : {}) || {};
+        extraData = extraRes[slug] || extraRes[slugify(slug)] || (paramId ? extraRes['agente-' + paramId] : {}) || (paramId ? extraRes[paramId] : {}) || (paramId ? extraRes[slugify(paramId)] : {}) || {};
       } catch(e) {
         console.error("Erro ao carregar dados do agente:", e);
       }

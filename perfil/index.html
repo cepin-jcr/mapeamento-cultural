@@ -3187,14 +3187,47 @@
         const elPpi = document.getElementById('stat-ppi');
         if (elPpi) elPpi.innerText = window._cachedStatsConfig.qtd_ppi;
 
-        // 2. Buscar Agentes, Espaços e Eventos em paralelo
-        const [resAg, resEsp, resEv] = await Promise.all([
+        // 2. Buscar Agentes, Espaços e Eventos em paralelo (incluindo acervo complementar)
+        const [resAg, resEsp, resEv, resExtra] = await Promise.all([
           supabaseClient.from('agentes').select('id, nome, area, municipio, endereco, foto'),
           supabaseClient.from('espacos').select('id, nome, municipio, endereco'),
-          supabaseClient.from('eventos').select('id, nome, data, data_hora, anual')
+          supabaseClient.from('eventos').select('id, nome, data, data_hora, anual'),
+          fetch('../data/agentes_extra.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))
         ]);
 
-        window._cachedAgentes = resAg.data || [];
+        let combinedAgentes = resAg.data ? [...resAg.data] : [];
+        if (resExtra && typeof resExtra === 'object') {
+          function slugifyLocal(text) {
+            if(!text) return '';
+            return text.toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-+/, '').replace(/-+$/, '');
+          }
+          const existingSlugs = new Set(combinedAgentes.map(a => slugifyLocal(a.nome)));
+          const existingNames = new Set(combinedAgentes.map(a => (a.nome || '').toLowerCase().trim()));
+
+          Object.keys(resExtra).forEach(key => {
+            const item = resExtra[key];
+            const nome = item.nome_original || item.nome || key;
+            const slugKey = slugifyLocal(key);
+            const slugNome = slugifyLocal(nome);
+            const lowerNome = (nome || '').toLowerCase().trim();
+
+            if (!existingSlugs.has(slugKey) && !existingSlugs.has(slugNome) && !existingNames.has(lowerNome)) {
+              existingSlugs.add(slugKey);
+              existingSlugs.add(slugNome);
+              existingNames.add(lowerNome);
+              combinedAgentes.push({
+                id: key,
+                nome: nome,
+                area: item.linguagens || item.area || 'Diversos',
+                municipio: item.municipio || item.cidade || 'Jacareí',
+                endereco: item.localizacao || item.endereco || '',
+                foto: item.foto || (item.fotos_galeria && item.fotos_galeria[0]) || null
+              });
+            }
+          });
+        }
+
+        window._cachedAgentes = combinedAgentes;
         window._cachedEspacos = resEsp.data || [];
         window._cachedEventos = resEv.data || [];
 
