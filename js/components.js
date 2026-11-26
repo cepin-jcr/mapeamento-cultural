@@ -15,7 +15,7 @@ function renderNavbar() {
   if (!navbarContainer) return;
 
   navbarContainer.innerHTML = `
-  <nav id="navbar" class="fixed top-0 w-full px-4 md:px-6 py-4 flex flex-col md:flex-row justify-between items-center bg-background/80 backdrop-blur-md border-b border-border z-[99] transition-all duration-300 shadow-sm">
+  <nav id="navbar" class="fixed top-0 w-full px-4 md:px-6 py-4 flex flex-col md:flex-row justify-between items-center bg-background border-b border-border z-[99] transition-all duration-300 shadow-xs">
     <div class="w-full md:w-auto flex justify-between items-center">
       <a href="${rootUrl}" class="flex items-center gap-3 hover:opacity-80 transition-opacity">
         <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Instituto_Federal_de_S%C3%A3o_Paulo_-_Marca_Vertical_2015.svg/250px-Instituto_Federal_de_S%C3%A3o_Paulo_-_Marca_Vertical_2015.svg.png" alt="IFSP Logo" class="w-10 md:w-12">
@@ -68,15 +68,15 @@ function renderNavbar() {
 
   // Add scroll effect for navbar
   const navbar = document.getElementById('navbar');
-  window.addEventListener('scroll', () => {
-    if (window.scrollY > 50) {
-      navbar.classList.add('shadow-md', 'bg-background/95');
-      navbar.classList.remove('bg-background/80');
-    } else {
-      navbar.classList.add('bg-background/80');
-      navbar.classList.remove('shadow-md', 'bg-background/95');
-    }
-  });
+  if (navbar) {
+    window.addEventListener('scroll', () => {
+      if (window.scrollY > 50) {
+        navbar.classList.add('shadow-md');
+      } else {
+        navbar.classList.remove('shadow-md');
+      }
+    });
+  }
 }
 
 function renderBottomNav() {

@@ -77,6 +77,11 @@
   to { box-shadow: var(--shadow-glow); }
 }
 
+/* Page Header Fade Banner (#addfed5e - soft fade top to bottom) */
+.page-header-fade {
+  background: linear-gradient(180deg, #addfed5e 0%, rgba(173, 223, 237, 0) 100%) !important;
+}
+
 /* Custom Gradients & Text */
 .gradient-text {
   background: var(--gradient-primary);
