@@ -62,8 +62,8 @@
     }
   </script>
 
-  <!-- Leaflet CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <!-- MapLibre GL JS CSS -->
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 
   <!-- Global Custom CSS -->
   <link rel="stylesheet" href="../css/global.css">
@@ -74,34 +74,67 @@
   <script src="../js/cadastro-modal.js?v=5"></script>
 
   <style>
-    /* Mapa overrides */
+    /* MapLibre overrides */
     #map {
-      height: 600px;
+      height: 620px;
       min-height: 480px;
       z-index: 1;
       border-radius: calc(var(--radius) - 4px);
+      overflow: hidden;
     }
-    .leaflet-control-zoom a {
+    .maplibregl-ctrl-group {
       background: hsl(var(--card)) !important;
-      color: hsl(var(--primary)) !important;
       border: 1px solid hsl(var(--border)) !important;
+      box-shadow: var(--shadow-soft) !important;
+      border-radius: 10px !important;
+      overflow: hidden;
     }
-    .leaflet-popup-content-wrapper {
+    .maplibregl-ctrl-group button {
+      background-color: transparent !important;
+    }
+    .maplibregl-ctrl-group button + button {
+      border-top: 1px solid hsl(var(--border)) !important;
+    }
+    .maplibregl-popup {
+      z-index: 20;
+    }
+    .maplibregl-popup-content {
       background: hsl(var(--card)) !important;
       color: hsl(var(--card-foreground)) !important;
       border-radius: var(--radius) !important;
-      box-shadow: var(--shadow-soft) !important;
+      box-shadow: var(--shadow-carnival) !important;
       border: 1px solid hsl(var(--border));
-      padding: 0 !important;
+      padding: 14px !important;
+      font-family: 'Inter', sans-serif;
     }
-    .leaflet-popup-content {
-      margin: 16px !important;
+    .maplibregl-popup-close-button {
+      font-size: 18px;
+      line-height: 1;
+      padding: 6px 9px;
+      color: hsl(var(--muted-foreground));
+      border-radius: 0 var(--radius) 0 8px;
     }
-    .leaflet-popup-tip {
-      background: hsl(var(--card)) !important;
+    .maplibregl-popup-close-button:hover {
+      background: hsl(var(--muted) / 0.5);
+      color: hsl(var(--foreground));
     }
-    .leaflet-control-attribution {
-      display: none !important;
+    .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+      border-top-color: hsl(var(--card)) !important;
+    }
+    .maplibregl-popup-anchor-top .maplibregl-popup-tip {
+      border-bottom-color: hsl(var(--card)) !important;
+    }
+    .maplibregl-popup-anchor-left .maplibregl-popup-tip {
+      border-right-color: hsl(var(--card)) !important;
+    }
+    .maplibregl-popup-anchor-right .maplibregl-popup-tip {
+      border-left-color: hsl(var(--card)) !important;
+    }
+    .maplibregl-ctrl-attrib {
+      font-size: 10px !important;
+      background: hsla(0, 0%, 100%, 0.78) !important;
+      backdrop-filter: blur(6px);
+      border-radius: 8px !important;
     }
   </style>
 
@@ -112,27 +145,6 @@
     .hide-scroll-indicator {
       -ms-overflow-style: none;
       scrollbar-width: none;
-    }
-  </style>
-
-  <style>
-    /* Marker animations */
-    .custom-brand-marker .marker-wrapper {
-      position: relative; width: 28px; height: 38px; display: flex; align-items: center; justify-content: center;
-      filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));
-      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.3s ease;
-      cursor: pointer;
-    }
-    .custom-brand-marker svg > path:first-child {
-      fill: var(--marker-color, hsl(var(--primary)));
-      transition: fill 0.3s ease;
-    }
-    .custom-brand-marker.active-marker .marker-wrapper {
-      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.5));
-      transform: scale(1.18) translateY(-3px);
-    }
-    .custom-brand-marker.active-marker svg > path:first-child {
-      fill: #E31C23 !important; /* Bolinha de destaque do IFSP */
     }
   </style>
 </head>
@@ -201,7 +213,16 @@
 
         <!-- Dropdowns Controles -->
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
-          
+
+          <!-- Busca Rápida no Mapa -->
+          <div class="relative w-full sm:w-56">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="mapSearchInput" placeholder="Buscar no mapa..." oninput="atualizarBuscaMapa(this.value)" class="w-full pl-9 pr-8 py-2.5 bg-background border border-input rounded-xl text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm transition-all">
+            <button type="button" id="btnLimparBuscaMapa" onclick="limparBuscaMapa()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 cursor-pointer" aria-label="Limpar busca">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
           <!-- Dropdown Seletor de Município -->
           <div class="relative w-full sm:w-64" id="muniDropdownContainer">
             <button id="btnMuniDropdown" onclick="toggleDropdownMuni(event)" class="w-full bg-background border border-input text-foreground hover:border-primary px-3.5 py-2.5 rounded-xl font-medium text-xs sm:text-sm transition-all flex items-center justify-between cursor-pointer shadow-sm">
@@ -331,11 +352,35 @@
       <!-- Coluna Principal do Mapa (8 cols) -->
       <div class="lg:col-span-8 flex flex-col gap-3">
         <div class="relative bg-card rounded-2xl border border-border shadow-sm overflow-hidden p-2">
-          <!-- Leaflet Map Element -->
+          <!-- MapLibre GL JS Map Element -->
           <div id="map"></div>
 
+          <!-- Controles Flutuantes: Relevo/Satélite, 3D e Geolocalização -->
+          <div class="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2 max-w-[calc(100%-64px)]">
+            <div class="inline-flex rounded-xl bg-background/90 backdrop-blur-md border border-border p-1 shadow-md">
+              <button type="button" id="btnModoRelevo" onclick="setEstiloMapa('relevo')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground transition-all cursor-pointer flex items-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>
+                <span>Relevo</span>
+              </button>
+              <button type="button" id="btnModoSatelite" onclick="setEstiloMapa('satelite')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer flex items-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                <span>Satélite</span>
+              </button>
+            </div>
+
+            <button type="button" id="btnToggle3D" onclick="toggleModo3D()" title="Ativar ou desativar relevo 3D" class="px-3 py-2 rounded-xl bg-background/90 backdrop-blur-md border border-border text-xs font-bold text-foreground hover:border-primary shadow-md transition-all cursor-pointer flex items-center gap-1.5">
+              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 16 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+              <span id="btnToggle3DLabel">3D: OFF</span>
+            </button>
+
+            <button type="button" id="btnPertoDeMim" onclick="irParaMinhaLocalizacao()" title="Centralizar na minha localização" class="px-3 py-2 rounded-xl bg-background/90 backdrop-blur-md border border-border text-xs font-semibold text-foreground hover:border-primary shadow-md transition-all cursor-pointer flex items-center gap-1.5">
+              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
+              <span class="hidden sm:inline">Perto de mim</span>
+            </button>
+          </div>
+
           <!-- Legenda Visual Flutuante -->
-          <div class="absolute bottom-5 left-5 z-[500] bg-background/90 backdrop-blur-md border border-border rounded-xl px-3.5 py-2 text-xs shadow-md hidden sm:flex items-center gap-4">
+          <div class="absolute bottom-5 left-5 z-10 bg-background/90 backdrop-blur-md border border-border rounded-xl px-3.5 py-2 text-xs shadow-md hidden sm:flex items-center gap-4">
             <span class="flex items-center gap-1.5 text-foreground font-medium">
               <span class="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span> Agentes
             </span>
@@ -374,8 +419,8 @@
     });
   </script>
 
-  <!-- Leaflet Library -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- MapLibre GL JS Library -->
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 
   <script>
     // =========================================================================
@@ -603,6 +648,22 @@
       }
     });
 
+    // Códigos oficiais do IBGE dos 39 Municípios do Vale do Paraíba & Litoral Norte
+    const IBGE_CODES = {
+      'Aparecida': '3502507', 'Arapeí': '3503158', 'Areias': '3503505', 'Bananal': '3504909',
+      'Caçapava': '3508504', 'Cachoeira Paulista': '3508603', 'Campos do Jordão': '3509700',
+      'Canas': '3509957', 'Caraguatatuba': '3510500', 'Cruzeiro': '3513405', 'Cunha': '3513603',
+      'Guaratinguetá': '3518404', 'Igaratá': '3520202', 'Ilhabela': '3520400', 'Jacareí': '3524402',
+      'Jambeiro': '3524907', 'Lagoinha': '3526308', 'Lavrinhas': '3526605', 'Lorena': '3527207',
+      'Monteiro Lobato': '3531704', 'Natividade da Serra': '3532306', 'Paraibuna': '3535606',
+      'Pindamonhangaba': '3538006', 'Piquete': '3538501', 'Potim': '3540754', 'Queluz': '3541901',
+      'Redenção da Serra': '3542305', 'Roseira': '3544301', 'Santa Branca': '3546009',
+      'Santo Antônio do Pinhal': '3548203', 'São Bento do Sapucaí': '3548609',
+      'São José do Barreiro': '3549607', 'São José dos Campos': '3549904',
+      'São Luís do Paraitinga': '3550001', 'São Sebastião': '3550704', 'Silveiras': '3552007',
+      'Taubaté': '3554102', 'Tremembé': '3554805', 'Ubatuba': '3555406'
+    };
+
     document.addEventListener("DOMContentLoaded", async () => {
       // URL Params
       const urlParams = new URLSearchParams(window.location.search);
@@ -613,107 +674,359 @@
       const initialMuni = urlParams.get('municipio') || urlParams.get('cidade') || 'todos';
       const initialCat = urlParams.get('filtro') || urlParams.get('area') || 'todas';
 
-      // Initialize Leaflet Map
-      const map = L.map('map', { attributionControl: false }).setView([-23.25, -45.65], 10);
-      
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap'
-      }).addTo(map);
+      const isMobile = window.innerWidth < 768;
 
-      setTimeout(() => { map.invalidateSize(); }, 300);
+      // Inicializar MapLibre GL JS com OpenFreeMap Liberty (vetorial, gratuito, sem API Key)
+      const map = new maplibregl.Map({
+        container: 'map',
+        style: 'https://tiles.openfreemap.org/styles/liberty',
+        center: [-45.65, -23.25], // [lng, lat] - Vale do Paraíba
+        zoom: isMobile ? 8.6 : 9.5,
+        pitch: 0,
+        bearing: 0,
+        maxPitch: 70,
+        attributionControl: false
+      });
 
-      // Ícones customizados do mapa
-      const createBrandIcon = (color = 'hsl(var(--primary))', isHighlighted = false, iconType = 'espaco') => {
-        const strokeAttr = (color === '#ffffff' || color === '#f8fafc') ? 'stroke="#94a3b8" stroke-width="1.5"' : '';
-        
-        let innerSvg = '<circle cx="14" cy="14" r="5.5" fill="#FFFFFF"/>';
-        if (iconType === 'agente') {
-          // Ícone de silhueta de artista / pessoa
-          innerSvg = '<path d="M14 13.5c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm0 1.5c-2.33 0-7 1.17-7 3.5V20h14v-0.5c0-2.33-4.67-3.5-7-3.5z" fill="#FFFFFF"/>';
-        } else if (iconType === 'evento') {
-          // Ícone de calendário / evento cultural
-          innerSvg = '<path d="M9 7V9H19V7H9ZM8 10V19H20V10H8ZM10 12H13V14H10V12ZM15 12H18V14H15V12ZM10 15H13V17H10V15ZM15 15H18V17H15V15Z" fill="#FFFFFF"/>';
-        } else if (iconType === 'espaco') {
-          // Ícone de monumento / espaço cultural
-          innerSvg = '<path d="M14 8.5L7 12V13H21V12L14 8.5ZM8 14V18H10V14H8ZM13 14V18H15V14H13ZM18 14V18H20V14H18ZM6 19V20.5H22V19H6Z" fill="#FFFFFF"/>';
-        }
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+      map.addControl(new maplibregl.AttributionControl({
+        compact: true,
+        customAttribution: 'Relevo: AWS Open Data | Satélite: Esri'
+      }), 'bottom-right');
 
-        if (color === '#ffffff' || color === '#f8fafc') {
-          innerSvg = innerSvg.replace(/fill="#FFFFFF"/g, 'fill="#334155"');
-        }
+      let mapReady = false;
+      let modo3DAtivo = false;
+      let activePopup = null;
+      let userLocationMarker = null;
+      let selectedTargetFeature = null;
+      let hasAppliedInitialTarget = false;
+      const malhaCache = {};
 
-        return L.divIcon({
-          className: 'custom-brand-marker',
-          html: `
-            <div class="marker-wrapper" style="--marker-color: ${color};">
-              <svg width="28" height="38" viewBox="0 0 28 38" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M14 0C6.268 0 0 6.268 0 14C0 24.5 14 38 14 38C14 38 28 24.5 28 14C28 6.268 21.732 0 14 0Z" ${strokeAttr}/>
-                ${innerSvg}
-              </svg>
-            </div>
-          `,
-          iconSize: [28, 38],
-          iconAnchor: [14, 38],
-          popupAnchor: [0, -36]
+      const mapLoadedPromise = new Promise((resolve) => {
+        map.on('load', () => {
+          const styleLayers = map.getStyle().layers || [];
+          const findLayerId = (pred) => (styleLayers.find(pred) || {}).id;
+
+          const beforeWaterId = findLayerId(l => l.id === 'waterway_tunnel' || l.id === 'water') || findLayerId(l => l.type === 'symbol');
+          const beforeLabelsId = findLayerId(l => l.id === 'boundary_3' || l.id === 'waterway_line_label') || findLayerId(l => l.type === 'symbol');
+
+          // 1. Fonte DEM para relevo sombreado (Hillshade) - AWS Terrarium
+          map.addSource('aws-hillshade-dem', {
+            type: 'raster-dem',
+            tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+            encoding: 'terrarium',
+            tileSize: 256,
+            maxzoom: 15
+          });
+
+          // 2. Fonte DEM separada para terreno 3D real
+          map.addSource('aws-terrain-dem', {
+            type: 'raster-dem',
+            tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+            encoding: 'terrarium',
+            tileSize: 256,
+            maxzoom: 15
+          });
+
+          // 3. Camada de Relevo Sombreado (abaixo dos rios, estradas e nomes)
+          map.addLayer({
+            id: 'relevo-hillshade',
+            type: 'hillshade',
+            source: 'aws-hillshade-dem',
+            paint: {
+              'hillshade-exaggeration': 0.55,
+              'hillshade-shadow-color': '#3f352c',
+              'hillshade-highlight-color': '#fffaf0',
+              'hillshade-accent-color': '#5c4d3c'
+            }
+          }, beforeWaterId);
+
+          // 4. Camada de Satélite (Esri World Imagery) abaixo das divisas e rótulos vetoriais
+          map.addSource('esri-satelite', {
+            type: 'raster',
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+            tileSize: 256,
+            maxzoom: 18
+          });
+
+          map.addLayer({
+            id: 'camada-satelite',
+            type: 'raster',
+            source: 'esri-satelite',
+            layout: { visibility: 'none' }
+          }, beforeLabelsId);
+
+          // 5. Camada de Contorno do Município Selecionado (IBGE)
+          map.addSource('municipio-contorno', {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] }
+          });
+
+          map.addLayer({
+            id: 'municipio-fill',
+            type: 'fill',
+            source: 'municipio-contorno',
+            paint: {
+              'fill-color': '#ef7a40',
+              'fill-opacity': 0.11
+            }
+          }, beforeLabelsId);
+
+          map.addLayer({
+            id: 'municipio-line',
+            type: 'line',
+            source: 'municipio-contorno',
+            paint: {
+              'line-color': '#ef7a40',
+              'line-width': 2.5,
+              'line-dasharray': [2, 1.2]
+            }
+          }, beforeLabelsId);
+
+          // 6. Fonte GeoJSON de Pontos Culturais com Clustering Nativo
+          map.addSource('pontos-culturais', {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] },
+            cluster: true,
+            clusterMaxZoom: 14,
+            clusterRadius: 48
+          });
+
+          // Círculos de Agrupamento (Clusters)
+          map.addLayer({
+            id: 'clusters',
+            type: 'circle',
+            source: 'pontos-culturais',
+            filter: ['has', 'point_count'],
+            paint: {
+              'circle-color': [
+                'step', ['get', 'point_count'],
+                '#ef7a40', 10,
+                '#d95f26', 30,
+                '#b83b5e'
+              ],
+              'circle-radius': [
+                'step', ['get', 'point_count'],
+                17, 10,
+                22, 30,
+                27
+              ],
+              'circle-stroke-width': 3,
+              'circle-stroke-color': '#ffffff',
+              'circle-opacity': 0.94
+            }
+          });
+
+          // Contagem numérica nos Clusters
+          map.addLayer({
+            id: 'cluster-count',
+            type: 'symbol',
+            source: 'pontos-culturais',
+            filter: ['has', 'point_count'],
+            layout: {
+              'text-field': '{point_count_abbreviated}',
+              'text-size': 12,
+              'text-font': ['Noto Sans Bold']
+            },
+            paint: {
+              'text-color': '#ffffff'
+            }
+          });
+
+          // Anel externo sutil para pontos em destaque (target / selecionado)
+          map.addLayer({
+            id: 'unclustered-point-highlight',
+            type: 'circle',
+            source: 'pontos-culturais',
+            filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'isTarget'], true]],
+            paint: {
+              'circle-color': '#E31C23',
+              'circle-radius': 15,
+              'circle-opacity': 0.28
+            }
+          });
+
+          // Pontos individuais (Agentes, Espaços, Eventos)
+          map.addLayer({
+            id: 'unclustered-point',
+            type: 'circle',
+            source: 'pontos-culturais',
+            filter: ['!', ['has', 'point_count']],
+            paint: {
+              'circle-color': [
+                'case',
+                ['boolean', ['get', 'isTarget'], false], '#E31C23',
+                ['match', ['get', 'iconType'],
+                  'agente', '#ef7a40',
+                  'espaco', '#f59e0b',
+                  'evento', '#ec4899',
+                  '#ef7a40'
+                ]
+              ],
+              'circle-radius': [
+                'case',
+                ['boolean', ['get', 'isTarget'], false], 10,
+                7.5
+              ],
+              'circle-stroke-width': 2.5,
+              'circle-stroke-color': '#ffffff'
+            }
+          });
+
+          // Clique em Cluster -> expande com zoom suave
+          map.on('click', 'clusters', async (e) => {
+            const features = map.queryRenderedFeatures(e.point, { layers: ['clusters'] });
+            if (!features.length) return;
+            const clusterId = features[0].properties.cluster_id;
+            const source = map.getSource('pontos-culturais');
+            try {
+              const zoom = await source.getClusterExpansionZoom(clusterId);
+              map.easeTo({
+                center: features[0].geometry.coordinates,
+                zoom: Math.min(zoom + 0.6, 17),
+                duration: 500
+              });
+            } catch (err) {
+              console.warn('Erro ao expandir cluster:', err);
+            }
+          });
+
+          // Clique em Ponto Individual -> abre popup e atualiza Card de Vocação Cultural
+          map.on('click', 'unclustered-point', (e) => {
+            const feature = e.features && e.features[0];
+            if (!feature) return;
+            const coords = feature.geometry.coordinates.slice();
+            const props = feature.properties || {};
+
+            while (Math.abs(e.lngLat.lng - coords[0]) > 180) {
+              coords[0] += e.lngLat.lng > coords[0] ? 360 : -360;
+            }
+
+            if (activePopup) activePopup.remove();
+            activePopup = new maplibregl.Popup({ offset: 14, maxWidth: '285px' })
+              .setLngLat(coords)
+              .setHTML(`<div class="max-h-[290px] overflow-y-auto pr-1">${props.htmlContent || ''}</div>`)
+              .addTo(map);
+
+            if (props.municipio) {
+              atualizarCardVocacao(props.municipio);
+            }
+          });
+
+          ['clusters', 'unclustered-point'].forEach(layerId => {
+            map.on('mouseenter', layerId, () => { map.getCanvas().style.cursor = 'pointer'; });
+            map.on('mouseleave', layerId, () => { map.getCanvas().style.cursor = ''; });
+          });
+
+          mapReady = true;
+          resolve();
         });
-      };
-
-      let currentActiveMarker = null;
-
-      const setActiveMarker = (marker) => {
-        if (currentActiveMarker && currentActiveMarker !== marker) {
-          if (currentActiveMarker.getElement()) {
-            currentActiveMarker.getElement().classList.remove('active-marker');
-          }
-        }
-        currentActiveMarker = marker;
-        if (marker) {
-          if (marker.getElement()) {
-            marker.getElement().classList.add('active-marker');
-          } else {
-            setTimeout(() => {
-              if (marker.getElement()) marker.getElement().classList.add('active-marker');
-            }, 50);
-          }
-        }
-      };
-
-      map.on('popupopen', (e) => {
-        if (e.popup && e.popup._source) {
-          setActiveMarker(e.popup._source);
-          if (e.popup._source._itemMunicipio) {
-            atualizarCardVocacao(e.popup._source._itemMunicipio);
-          }
-        }
       });
 
-      map.on('popupclose', (e) => {
-        if (currentActiveMarker && e.popup && e.popup._source === currentActiveMarker) {
-          if (currentActiveMarker.getElement()) {
-            currentActiveMarker.getElement().classList.remove('active-marker');
+      // Controles de Estilo (Relevo / Satélite), 3D e Geolocalização
+      window.setEstiloMapa = (modo) => {
+        const isSat = modo === 'satelite';
+        if (mapReady) {
+          if (map.getLayer('camada-satelite')) {
+            map.setLayoutProperty('camada-satelite', 'visibility', isSat ? 'visible' : 'none');
           }
-          currentActiveMarker = null;
+          if (map.getLayer('relevo-hillshade')) {
+            map.setLayoutProperty('relevo-hillshade', 'visibility', isSat ? 'none' : 'visible');
+          }
         }
-      });
-
-      // Cores de Categoria
-      const getCategoryColor = (categoria, tipo = 'espaco') => {
-        if (tipo === 'evento') return '#ec4899'; // Rosa vibrante para eventos
-        if (!categoria) return 'hsl(var(--primary))';
-        const cat = categoria.toLowerCase().trim();
-        if (cat.includes('museu')) return '#eab308';
-        if (cat.includes('teatro')) return '#d4af37';
-        if (cat.includes('centro cultural')) return '#14b8a6';
-        if (cat.includes('biblioteca')) return '#a855f7';
-        if (cat.includes('galeria')) return '#f97316';
-        if (cat.includes('ateliê') || cat.includes('atelie')) return '#8b4513';
-        if (cat.includes('música') || cat.includes('musica')) return '#06b6d4';
-        if (cat.includes('dança') || cat.includes('danca')) return '#d8b4fe';
-        if (cat.includes('circo')) return '#ef4444';
-        if (cat.includes('cinema') || cat.includes('audiovisual')) return '#991b1b';
-        if (cat.includes('popular') || cat.includes('tradicional')) return '#16a34a';
-        return 'hsl(var(--primary))';
+        const btnRel = document.getElementById('btnModoRelevo');
+        const btnSat = document.getElementById('btnModoSatelite');
+        if (btnRel && btnSat) {
+          btnRel.className = isSat
+            ? 'px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer flex items-center gap-1.5'
+            : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground transition-all cursor-pointer flex items-center gap-1.5';
+          btnSat.className = isSat
+            ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground transition-all cursor-pointer flex items-center gap-1.5'
+            : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer flex items-center gap-1.5';
+        }
       };
+
+      window.toggleModo3D = () => {
+        if (!mapReady) return;
+        modo3DAtivo = !modo3DAtivo;
+        const btn = document.getElementById('btnToggle3D');
+        const label = document.getElementById('btnToggle3DLabel');
+
+        if (modo3DAtivo) {
+          map.setTerrain({ source: 'aws-terrain-dem', exaggeration: 1.5 });
+          map.easeTo({ pitch: 55, duration: 750 });
+          if (label) label.textContent = '3D: ON';
+          if (btn) {
+            btn.classList.remove('bg-background/90', 'text-foreground', 'border-border');
+            btn.classList.add('bg-primary', 'text-primary-foreground', 'border-primary');
+          }
+        } else {
+          map.setTerrain(null);
+          map.easeTo({ pitch: 0, bearing: 0, duration: 750 });
+          if (label) label.textContent = '3D: OFF';
+          if (btn) {
+            btn.classList.remove('bg-primary', 'text-primary-foreground', 'border-primary');
+            btn.classList.add('bg-background/90', 'text-foreground', 'border-border');
+          }
+        }
+      };
+
+      window.irParaMinhaLocalizacao = () => {
+        if (!navigator.geolocation) {
+          alert('Geolocalização não é suportada neste navegador.');
+          return;
+        }
+        const btn = document.getElementById('btnPertoDeMim');
+        if (btn) btn.classList.add('opacity-70');
+        navigator.geolocation.getCurrentPosition(
+          ({ coords }) => {
+            if (btn) btn.classList.remove('opacity-70');
+            const lngLat = [coords.longitude, coords.latitude];
+            if (userLocationMarker) userLocationMarker.remove();
+            const dot = document.createElement('div');
+            dot.style.cssText = 'width:16px;height:16px;border-radius:9999px;background:#2563eb;border:3px solid #ffffff;box-shadow:0 0 0 6px rgba(37,99,235,0.25);';
+            userLocationMarker = new maplibregl.Marker({ element: dot })
+              .setLngLat(lngLat)
+              .addTo(map);
+            map.flyTo({ center: lngLat, zoom: 13.5, duration: 1000 });
+          },
+          () => {
+            if (btn) btn.classList.remove('opacity-70');
+            alert('Não foi possível obter sua localização. Verifique as permissões de GPS do navegador.');
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      };
+
+      async function destacarContornoMunicipio(muni) {
+        if (!mapReady) return;
+        const src = map.getSource('municipio-contorno');
+        if (!src) return;
+        const code = IBGE_CODES[muni];
+        if (!code) {
+          src.setData({ type: 'FeatureCollection', features: [] });
+          return;
+        }
+        try {
+          if (!malhaCache[code]) {
+            const res = await fetch(`https://servicodados.ibge.gov.br/api/v3/malhas/municipios/${code}?formato=application/vnd.geo+json`);
+            if (res.ok) malhaCache[code] = await res.json();
+          }
+          if (malhaCache[code] && municipioAtual === muni) {
+            src.setData(malhaCache[code]);
+          }
+        } catch (err) {
+          console.warn('Falha ao carregar contorno do município (IBGE):', err);
+        }
+      }
+
+      function limparContornoMunicipio() {
+        if (!mapReady) return;
+        const src = map.getSource('municipio-contorno');
+        if (src) src.setData({ type: 'FeatureCollection', features: [] });
+      }
+
+      const escapeHtml = (str) => String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
       const normalizeStr = (text) => {
         if (!text) return '';
@@ -744,21 +1057,32 @@
       const allRawItems = [];
       let municipioAtual = initialMuni;
       let categoriaAtual = initialCat;
+      let buscaAtual = '';
       let filterShowAgentes = true;
       let filterShowEspacos = true;
       let filterShowEventos = true;
-      let selectedTargetMarker = null;
 
-      const markersLayer = L.layerGroup().addTo(map);
+      window.atualizarBuscaMapa = (valor) => {
+        buscaAtual = (valor || '').trim();
+        const btnLimpar = document.getElementById('btnLimparBuscaMapa');
+        if (btnLimpar) btnLimpar.classList.toggle('hidden', !buscaAtual);
+        renderizarMarcadores(municipioAtual, false);
+      };
 
-      // Renderizador de Marcadores com Filtros Ativos
-      function renderizarMarcadores(muniFiltro = municipioAtual) {
-        markersLayer.clearLayers();
+      window.limparBuscaMapa = () => {
+        const input = document.getElementById('mapSearchInput');
+        if (input) input.value = '';
+        atualizarBuscaMapa('');
+      };
+
+      // Renderizador de Marcadores (GeoJSON com Clustering)
+      function renderizarMarcadores(muniFiltro = municipioAtual, ajustarCamera = true) {
+        if (!mapReady) return;
         const locationGroups = {};
-        let targetMarkerToOpen = null;
         let visibleCount = 0;
 
         const catFiltroNorm = normalizeStr(categoriaAtual);
+        const buscaNorm = normalizeStr(buscaAtual);
 
         allRawItems.forEach(item => {
           // Filtro de Município
@@ -779,6 +1103,14 @@
             }
           }
 
+          // Filtro de Busca Rápida
+          if (buscaNorm && !item.isTarget) {
+            const alvoBusca = normalizeStr(item.searchText || (item.categoria + ' ' + item.municipio + ' ' + item.areaExtra));
+            if (!alvoBusca.includes(buscaNorm)) {
+              return;
+            }
+          }
+
           const numLat = parseFloat(item.lat);
           const numLng = parseFloat(item.lng);
           if (isNaN(numLat) || isNaN(numLng)) return;
@@ -792,7 +1124,6 @@
               lng: numLng,
               items: [],
               isTarget: false,
-              color: item.color,
               iconType: item.iconType,
               municipio: item.municipio
             };
@@ -802,22 +1133,31 @@
           if (item.isTarget) locationGroups[key].isTarget = true;
         });
 
-        const activeLayers = [];
-        for (const key in locationGroups) {
-          const grp = locationGroups[key];
-          const itemsHtml = grp.items.join('<hr class="my-3 border-border/50">');
-          const finalHtml = `<div class="p-1 max-h-[300px] overflow-y-auto w-[250px] pr-2">${itemsHtml}</div>`;
-          const icon = createBrandIcon(grp.color, grp.isTarget, grp.iconType);
-          const marker = L.marker([grp.lat, grp.lng], { icon: icon }).bindPopup(finalHtml);
-          marker._itemMunicipio = grp.municipio;
-          marker.addTo(markersLayer);
-          activeLayers.push(marker);
-
+        let targetFeatureToOpen = null;
+        const features = Object.values(locationGroups).map(grp => {
+          const feature = {
+            type: 'Feature',
+            geometry: {
+              type: 'Point',
+              coordinates: [grp.lng, grp.lat] // MapLibre usa [lng, lat]
+            },
+            properties: {
+              iconType: grp.iconType,
+              municipio: grp.municipio,
+              isTarget: grp.isTarget,
+              htmlContent: grp.items.join('<hr class="my-3 border-border/50">')
+            }
+          };
           if (grp.isTarget) {
-            targetMarkerToOpen = marker;
-            selectedTargetMarker = marker;
-            setActiveMarker(marker);
+            targetFeatureToOpen = feature;
+            selectedTargetFeature = feature;
           }
+          return feature;
+        });
+
+        const src = map.getSource('pontos-culturais');
+        if (src) {
+          src.setData({ type: 'FeatureCollection', features });
         }
 
         // Atualizar texto de contagem de pontos visíveis
@@ -826,25 +1166,44 @@
           txtPontos.textContent = `${visibleCount} ponto${visibleCount === 1 ? '' : 's'} no mapa`;
         }
 
-        // Atualizar Card de Vocação Cultural
+        // Atualizar Card de Vocação Cultural e Contadores
         atualizarCardVocacao(muniFiltro);
         atualizarContadoresEntidades();
 
+        // Contorno do município (IBGE)
+        if (muniFiltro !== 'todos') {
+          destacarContornoMunicipio(muniFiltro);
+        } else {
+          limparContornoMunicipio();
+        }
+
         // Posicionamento de Zoom
-        if (targetMarkerToOpen) {
-          map.setView(targetMarkerToOpen.getLatLng(), 16);
-          setTimeout(() => targetMarkerToOpen.openPopup(), 300);
-        } else if (muniFiltro !== 'todos') {
-          if (activeLayers.length > 0) {
-            const featGroup = L.featureGroup(activeLayers);
-            map.fitBounds(featGroup.getBounds(), { maxZoom: 15, padding: [40, 40] });
-          } else if (CIDADES_COORDS[muniFiltro]) {
-            map.flyTo(CIDADES_COORDS[muniFiltro], 13);
+        if (targetFeatureToOpen && !hasAppliedInitialTarget) {
+          hasAppliedInitialTarget = true;
+          const coords = targetFeatureToOpen.geometry.coordinates;
+          map.flyTo({ center: coords, zoom: 16, duration: 900 });
+          if (activePopup) activePopup.remove();
+          activePopup = new maplibregl.Popup({ offset: 14, maxWidth: '285px' })
+            .setLngLat(coords)
+            .setHTML(`<div class="max-h-[290px] overflow-y-auto pr-1">${targetFeatureToOpen.properties.htmlContent}</div>`)
+            .addTo(map);
+        } else if (ajustarCamera) {
+          if (muniFiltro !== 'todos') {
+            if (features.length > 0) {
+              const bounds = new maplibregl.LngLatBounds();
+              features.forEach(f => bounds.extend(f.geometry.coordinates));
+              map.fitBounds(bounds, { padding: 55, maxZoom: 14.5, duration: 850 });
+            } else if (CIDADES_COORDS[muniFiltro]) {
+              const [lat, lng] = CIDADES_COORDS[muniFiltro];
+              map.flyTo({ center: [lng, lat], zoom: 12.5, duration: 850 });
+            }
+          } else if (!buscaNorm && features.length > 0 && !targetFeatureToOpen) {
+            map.flyTo({ center: [-45.65, -23.25], zoom: isMobile ? 8.6 : 9.5, duration: 800 });
           }
         }
       }
 
-      function addRawItem(lat, lng, htmlContent, isTarget, color = 'hsl(var(--primary))', iconType = 'espaco', municipio = 'Jacareí', categoria = '', areaExtra = '') {
+      function addRawItem(lat, lng, htmlContent, isTarget, color = 'hsl(var(--primary))', iconType = 'espaco', municipio = 'Jacareí', categoria = '', areaExtra = '', searchText = '') {
         let pLat = parseFloat(String(lat).replace(',', '.'));
         let pLng = parseFloat(String(lng).replace(',', '.'));
         if (isNaN(pLat) || isNaN(pLng)) {
@@ -861,7 +1220,8 @@
           iconType,
           municipio: municipio || 'Jacareí',
           categoria: categoria || '',
-          areaExtra: areaExtra || ''
+          areaExtra: areaExtra || '',
+          searchText: searchText || `${categoria} ${municipio} ${areaExtra}`
         });
       }
 
@@ -1116,7 +1476,7 @@
         });
 
         fecharDropdownCat();
-        renderizarMarcadores(municipioAtual);
+        renderizarMarcadores(municipioAtual, false);
       };
 
       // Controles de Toggle de Tipo de Entidade (Agentes, Espaços, Eventos)
@@ -1151,7 +1511,7 @@
           }
         }
 
-        renderizarMarcadores(municipioAtual);
+        renderizarMarcadores(municipioAtual, false);
       };
 
       // Fechar menus ao clicar fora
@@ -1176,11 +1536,20 @@
       }
 
       if (window.supabaseClient) {
+        const fetchLeve = async (tabela, colunas) => {
+          const res = await supabaseClient.from(tabela).select(colunas);
+          if (res && res.error) {
+            console.warn(`Fallback select('*') para ${tabela}:`, res.error.message);
+            return supabaseClient.from(tabela).select('*');
+          }
+          return res;
+        };
+
         try {
           const [resEspacos, resEventos, resAgentes] = await Promise.all([
-            supabaseClient.from('espacos').select('*'),
-            supabaseClient.from('eventos').select('*'),
-            supabaseClient.from('agentes').select('*')
+            fetchLeve('espacos', 'id, nome, tipo, categoria, endereco, municipio, lat, lng'),
+            fetchLeve('eventos', 'id, nome, titulo, categoria, data, data_hora, horario, local, municipio, lat, lng, descricao'),
+            fetchLeve('agentes', 'id, nome, area, tipo_atuacao, endereco, municipio, lat, lng, bio')
           ]);
 
           if (resEspacos && resEspacos.data && resEspacos.data.length > 0) {
@@ -1199,6 +1568,8 @@
           console.warn("Erro ao buscar dados do Supabase:", e);
         }
       }
+
+      let hasTargetSpace = false;
 
       // Adicionar Marcadores de Espaços
       espacosList.forEach(esp => {
@@ -1221,36 +1592,44 @@
           lng = coords[1] + ((hash * 7) % 100 - 50) * 0.0003;
         }
 
-        const isTarget = (targetEspacoId && String(esp.id) === String(targetEspacoId)) ||
-                         (targetNome && esp.nome && esp.nome.toLowerCase() === targetNome) ||
-                         (targetLat && targetLng && Math.abs(lat - targetLat) < 0.0005 && Math.abs(lng - targetLng) < 0.0005);
+        const isTarget = Boolean(
+          (targetEspacoId && String(esp.id) === String(targetEspacoId)) ||
+          (targetNome && esp.nome && esp.nome.toLowerCase() === targetNome) ||
+          (targetLat && targetLng && Math.abs(lat - targetLat) < 0.0005 && Math.abs(lng - targetLng) < 0.0005)
+        );
+        if (isTarget) hasTargetSpace = true;
 
         const categoria = esp.categoria || esp.tipo || 'Espaço Cultural';
+        const nomeEspaco = esp.nome || 'Sem Nome';
+        const enderecoEspaco = esp.endereco || 'Endereço não informado';
         const popupContent = `
           <div class="p-1">
-            <span class="text-xs font-semibold text-amber-500 uppercase tracking-wider mb-1 block">${categoria}</span>
-            <h4 class="font-display font-bold text-foreground mb-1 leading-tight text-sm md:text-base">${esp.nome || 'Sem Nome'}</h4>
+            <span class="text-xs font-semibold text-amber-500 uppercase tracking-wider mb-1 block">${escapeHtml(categoria)}</span>
+            <h4 class="font-display font-bold text-foreground mb-1 leading-tight text-sm md:text-base">${escapeHtml(nomeEspaco)}</h4>
             <div class="flex items-center gap-1 text-[11px] font-medium text-foreground/80 mb-1">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-              <span>${muni} - SP</span>
+              <span>${escapeHtml(muni)} - SP</span>
             </div>
-            <p class="text-xs text-muted-foreground mb-3 leading-relaxed">${esp.endereco || 'Endereço não informado'}</p>
-            <a href="../espacos/index.html?id=${esp.id || ''}" class="w-full py-2 bg-amber-500/10 hover:bg-amber-500 text-amber-600 hover:text-white dark:text-amber-400 font-semibold text-xs rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shadow-sm">
+            <p class="text-xs text-muted-foreground mb-3 leading-relaxed">${escapeHtml(enderecoEspaco)}</p>
+            <a href="../espacos/index.html?id=${encodeURIComponent(esp.id || '')}" class="w-full py-2 bg-amber-500/10 hover:bg-amber-500 text-amber-600 hover:text-white dark:text-amber-400 font-semibold text-xs rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shadow-sm">
               <span>Ver Espaços</span>
               <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </a>
           </div>
         `;
         
-        addRawItem(lat, lng, popupContent, isTarget, '#f59e0b', 'espaco', muni, categoria, esp.tipo || '');
+        const searchText = `${nomeEspaco} ${categoria} ${esp.tipo || ''} ${enderecoEspaco} ${muni}`;
+        addRawItem(lat, lng, popupContent, isTarget, '#f59e0b', 'espaco', muni, categoria, esp.tipo || '', searchText);
       });
 
       // Se passou um espaço alvo via URL
-      if (!selectedTargetMarker && targetLat && targetLng) {
+      if (!hasTargetSpace && targetLat && targetLng) {
+        const nomeAlvo = urlParams.get('nome') || 'Espaço Selecionado';
+        const muniAlvo = initialMuni !== 'todos' ? initialMuni : 'Jacareí';
         const popupContent = `
           <div class="p-1">
             <span class="text-xs font-semibold text-primary uppercase tracking-wider mb-1 block">Espaço Cultural</span>
-            <h4 class="font-display font-bold text-foreground mb-1 leading-tight text-sm md:text-base">${urlParams.get('nome') ? decodeURIComponent(urlParams.get('nome')) : 'Espaço Selecionado'}</h4>
+            <h4 class="font-display font-bold text-foreground mb-1 leading-tight text-sm md:text-base">${escapeHtml(nomeAlvo)}</h4>
             <p class="text-xs text-muted-foreground mb-3 leading-relaxed">Localização destacada</p>
             <a href="../espacos/index.html" class="w-full py-2 bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-semibold text-xs rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shadow-sm">
               <span>Ver Espaços</span>
@@ -1258,7 +1637,7 @@
             </a>
           </div>
         `;
-        addRawItem(targetLat, targetLng, popupContent, true, 'hsl(var(--primary))', 'espaco', initialMuni !== 'todos' ? initialMuni : 'Jacareí', 'Espaço Cultural');
+        addRawItem(targetLat, targetLng, popupContent, true, '#E31C23', 'espaco', muniAlvo, 'Espaço Cultural', '', `${nomeAlvo} ${muniAlvo}`);
       }
 
       // Adicionar Marcadores de Eventos
@@ -1296,26 +1675,27 @@
           <div class="p-1">
             <div class="flex items-center gap-1.5 mb-1.5">
               <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20">Evento</span>
-              <span class="text-[10px] uppercase font-semibold text-muted-foreground truncate max-w-[150px]">${cat}</span>
+              <span class="text-[10px] uppercase font-semibold text-muted-foreground truncate max-w-[150px]">${escapeHtml(cat)}</span>
             </div>
-            <h4 class="font-display font-bold text-foreground mb-1 leading-tight text-sm md:text-base">${nomeEvento}</h4>
+            <h4 class="font-display font-bold text-foreground mb-1 leading-tight text-sm md:text-base">${escapeHtml(nomeEvento)}</h4>
             <div class="flex items-center gap-1 text-[11px] font-medium text-foreground/80 mb-1">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-pink-500"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-              <span>${muni} - SP</span>
+              <span>${escapeHtml(muni)} - SP</span>
             </div>
             <div class="flex items-center gap-1 text-[11px] text-muted-foreground mb-1">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
-              <span class="truncate">${dataExibicao}</span>
+              <span class="truncate">${escapeHtml(dataExibicao)}</span>
             </div>
-            <p class="text-xs text-muted-foreground mb-3 leading-relaxed truncate">${localExibicao}</p>
-            <a href="../eventos/index.html?id=${ev.id}" class="w-full py-2 bg-pink-500/10 hover:bg-pink-500 text-pink-600 hover:text-white dark:text-pink-400 font-semibold text-xs rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shadow-sm">
+            <p class="text-xs text-muted-foreground mb-3 leading-relaxed truncate">${escapeHtml(localExibicao)}</p>
+            <a href="../eventos/index.html?id=${encodeURIComponent(ev.id || '')}" class="w-full py-2 bg-pink-500/10 hover:bg-pink-500 text-pink-600 hover:text-white dark:text-pink-400 font-semibold text-xs rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shadow-sm">
               <span>Ver Detalhes do Evento</span>
               <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </a>
           </div>
         `;
 
-        addRawItem(lat, lng, popupContent, false, '#ec4899', 'evento', muni, cat, ev.descricao || '');
+        const searchText = `${nomeEvento} ${cat} ${localExibicao} ${muni} ${ev.descricao || ''}`;
+        addRawItem(lat, lng, popupContent, false, '#ec4899', 'evento', muni, cat, ev.descricao || '', searchText);
       });
 
       // Funções para Agentes Culturais
@@ -1326,6 +1706,8 @@
 
         const muniText = municipio || 'Jacareí';
         const cat = categoria || 'Agente Cultural';
+        const nomeSeguro = nome || 'Agente Cultural';
+        const enderecoSeguro = endereco || 'Endereço não informado';
 
         const coords = getCidadeCoords(muniText);
         let finalLat = lat ? parseFloat(String(lat).replace(',', '.')) : null;
@@ -1337,7 +1719,7 @@
         // Fallback determinístico de coordenadas caso não tenha ou esteja fora do município
         if (!finalLat || !finalLng || isNaN(finalLat) || isNaN(finalLng) || isFar) {
           let hash = 0;
-          const str = slug || nome || '';
+          const str = slug || nomeSeguro || '';
           for (let i = 0; i < str.length; i++) { hash = (hash * 31 + str.charCodeAt(i)) % 1000; }
           finalLat = coords[0] + ((hash % 100) - 50) * 0.0004;
           finalLng = coords[1] + (((hash * 3) % 100) - 50) * 0.0004;
@@ -1345,27 +1727,28 @@
 
         const popupContent = `
           <div class="p-1">
-            <span class="text-xs font-semibold text-primary uppercase tracking-wider mb-1 block">${cat}</span>
-            <h4 class="font-display font-bold text-foreground mb-1 leading-tight text-sm md:text-base">${nome}</h4>
+            <span class="text-xs font-semibold text-primary uppercase tracking-wider mb-1 block">${escapeHtml(cat)}</span>
+            <h4 class="font-display font-bold text-foreground mb-1 leading-tight text-sm md:text-base">${escapeHtml(nomeSeguro)}</h4>
             <div class="flex items-center gap-1 text-[11px] font-medium text-foreground/80 mb-1">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-              <span>${muniText} - SP</span>
+              <span>${escapeHtml(muniText)} - SP</span>
             </div>
-            <p class="text-xs text-muted-foreground mb-3 leading-relaxed">${endereco || 'Endereço não informado'}</p>
-            <a href="../agentes/agente.html?slug=${slug}" class="w-full py-2 bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-semibold text-xs rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shadow-sm">
+            <p class="text-xs text-muted-foreground mb-3 leading-relaxed">${escapeHtml(enderecoSeguro)}</p>
+            <a href="../agentes/agente.html?slug=${encodeURIComponent(slug)}" class="w-full py-2 bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-semibold text-xs rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shadow-sm">
               <span>Ver Perfil</span>
               <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </a>
           </div>
         `;
         
-        addRawItem(finalLat, finalLng, popupContent, false, 'hsl(var(--primary))', 'agente', muniText, cat, areaExtra || '');
+        const searchText = `${nomeSeguro} ${cat} ${areaExtra || ''} ${enderecoSeguro} ${muniText}`;
+        addRawItem(finalLat, finalLng, popupContent, false, '#ef7a40', 'agente', muniText, cat, areaExtra || '', searchText);
       };
 
       // 1. Adicionar todos os agentes carregados do Supabase
       agentesList.forEach(ag => {
         const slug = (ag.nome || 'agente').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-+/, '').replace(/-+$/, '');
-        addAgentToMap(ag.nome, ag.endereco, ag.lat, ag.lng, slug, ag.atuacao || ag.categoria || ag.area, ag.municipio, ag.linguagens || ag.bio || '');
+        addAgentToMap(ag.nome, ag.endereco, ag.lat, ag.lng, slug, ag.atuacao || ag.categoria || ag.area || ag.tipo_atuacao, ag.municipio, ag.linguagens || ag.area || ag.bio || '');
       });
 
       // 2. Adicionar agentes do acervo complementar (agentes_extra.json) sem duplicatas
@@ -1395,8 +1778,30 @@
         console.warn('Erro ao carregar acervo complementar de agentes JSON:', err);
       }
 
-      // Renderização inicial
-      renderizarMarcadores(municipioAtual);
+      // Aguardar estilo MapLibre carregar antes da renderização inicial
+      await mapLoadedPromise;
+
+      // Sincronizar UI dos filtros se vieram preenchidos via parâmetros da URL
+      if (initialCat !== 'todas') {
+        categoriaAtual = initialCat;
+        const catLabel = document.getElementById('catDropdownLabel');
+        if (catLabel) catLabel.textContent = initialCat;
+        document.querySelectorAll('.cat-opt-btn').forEach(btn => {
+          const isMatch = btn.getAttribute('data-cat') === initialCat;
+          btn.classList.toggle('text-primary', isMatch);
+          btn.classList.toggle('font-semibold', isMatch);
+          btn.classList.toggle('bg-primary/5', isMatch);
+          btn.classList.toggle('text-foreground', !isMatch);
+          const check = btn.querySelector('.cat-check-icon');
+          if (check) check.classList.toggle('hidden', !isMatch);
+        });
+      }
+
+      if (initialMuni !== 'todos') {
+        selecionarMunicipio(initialMuni);
+      } else {
+        renderizarMarcadores(municipioAtual, true);
+      }
     });
   </script>
 

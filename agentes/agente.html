@@ -656,9 +656,11 @@
           if (typeof L === 'undefined') return;
           const mapEl = document.getElementById('agent-map');
           if (!mapEl || mapEl._leaflet_id) return;
-          const map = L.map('agent-map', { attributionControl: false }).setView([mapLat, mapLng], 16);
-          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: ''
+          const map = L.map('agent-map', { attributionControl: true }).setView([mapLat, mapLng], 15);
+          map.attributionControl.setPrefix('');
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 19,
+            attribution: 'Tiles &copy; Esri'
           }).addTo(map);
 
           const greenIcon = L.divIcon({
