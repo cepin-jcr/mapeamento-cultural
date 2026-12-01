@@ -74,7 +74,7 @@
         <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Instituto_Federal_de_S%C3%A3o_Paulo_-_Marca_Vertical_2015.svg/250px-Instituto_Federal_de_S%C3%A3o_Paulo_-_Marca_Vertical_2015.svg.png" alt="IFSP Logo" class="w-10 md:w-12 shrink-0">
         <div class="min-w-0">
           <b class="block text-primary text-sm sm:text-base font-display font-bold tracking-tight truncate">Mapeamento Cultural</b>
-          <span class="block text-[11px] sm:text-[13px] text-foreground/80 font-display font-medium truncate">Vale do ParaÃ­ba</span>
+          <span class="block text-[11px] sm:text-[13px] text-foreground/80 font-display font-medium truncate">Vale do Paraíba</span>
         </div>
       </a>
       <button class="md:hidden p-2 text-foreground rounded-md hover:bg-muted transition-colors flex items-center justify-center shrink-0" onclick="document.getElementById('nav-menu').classList.toggle('hidden'); document.getElementById('nav-menu').classList.toggle('flex');" aria-label="Menu">
@@ -85,12 +85,12 @@
     <div id="nav-menu" class="hidden md:flex flex-col md:flex-row items-center justify-center gap-2 md:gap-2 text-sm font-medium w-full md:w-auto mt-4 md:mt-0 pb-2 md:pb-0 max-h-[calc(100vh-5rem)] overflow-y-auto">
       <a href="../" class="w-full md:w-auto text-center px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">Home</a>
       <a href="../mapa/" class="w-full md:w-auto text-center px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">Mapa</a>
-      <a href="../calendario/" class="w-full md:w-auto text-center px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">CalendÃ¡rio</a>
+      <a href="../calendario/" class="w-full md:w-auto text-center px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">Calendário</a>
       <a href="../eventos/" class="w-full md:w-auto text-center px-4 py-2 rounded-lg bg-primary/10 text-primary font-semibold transition-colors">Eventos</a>
-      <a href="../espacos/" class="w-full md:w-auto text-center px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">EspaÃ§os</a>
+      <a href="../espacos/" class="w-full md:w-auto text-center px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">Espaços</a>
       <a href="../agentes/" class="w-full md:w-auto text-center px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">Agentes</a>
       <a href="../cepin/" class="w-full md:w-auto text-center px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">Sobre</a>
-      <a href="../mulheres/" class="w-full md:w-auto text-center px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-[#b1336b] transition-colors">Mulheres na MÃºsica</a>
+      <a href="../mulheres/" class="w-full md:w-auto text-center px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-[#b1336b] transition-colors">Mulheres na Música</a>
       <a href="../chat/" style="display: none;" class="w-full md:w-auto text-center nav-chat-link hidden px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted hover:text-primary transition-colors flex items-center justify-center gap-1.5">
         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         Chat
@@ -328,13 +328,20 @@
       agenteId = agente.id;
 
       document.getElementById('edit-nome').value = agente.nome || '';
-      if(document.getElementById('edit-data_hora')) document.getElementById('edit-data_hora').value = agente.data_hora || '';
+      if(document.getElementById('edit-data_hora')) document.getElementById('edit-data_hora').value = agente.data_hora || agente.data || '';
       if(document.getElementById('edit-categoria')) document.getElementById('edit-categoria').value = agente.categoria || '';
-      if(document.getElementById('edit-descricao')) document.getElementById('edit-descricao').value = agente.descricao || '';
+      let rawDesc = agente.descricao || '';
+      let extractedLink = '';
+      const linkMatch = rawDesc.match(/\n?Link:\s*(https?:\/\/\S+|www\.\S+)\s*$/i);
+      if (linkMatch) {
+        extractedLink = linkMatch[1].trim();
+        rawDesc = rawDesc.slice(0, linkMatch.index).trimEnd();
+      }
+      if(document.getElementById('edit-descricao')) document.getElementById('edit-descricao').value = rawDesc;
       if(document.getElementById('edit-local')) document.getElementById('edit-local').value = agente.local || '';
       if(document.getElementById('edit-organizador')) document.getElementById('edit-organizador').value = agente.organizador || '';
       if(document.getElementById('edit-municipio')) document.getElementById('edit-municipio').value = agente.municipio || 'Jacareí';
-      if(document.getElementById('edit-link')) document.getElementById('edit-link').value = agente.link || '';
+      if(document.getElementById('edit-link')) document.getElementById('edit-link').value = extractedLink;
       if(document.getElementById('edit-anual')) document.getElementById('edit-anual').checked = !!agente.anual;
       if(document.getElementById('edit-temporada')) document.getElementById('edit-temporada').checked = !!agente.temporada;
       if(document.getElementById('edit-pcd')) {
@@ -404,6 +411,10 @@
       
       btn.innerText = 'Salvando... (Aguarde)';
 
+      const descricaoBase = document.getElementById('edit-descricao') ? document.getElementById('edit-descricao').value.trim() : '';
+      const linkVal = document.getElementById('edit-link') ? document.getElementById('edit-link').value.trim() : '';
+      const descricaoFinal = linkVal ? `${descricaoBase}\nLink: ${linkVal}`.trim() : descricaoBase;
+
       const updates = {
         nome: document.getElementById('edit-nome').value,
         titulo: document.getElementById('edit-nome').value,
@@ -411,11 +422,10 @@
         data: document.getElementById('edit-data_hora') ? document.getElementById('edit-data_hora').value : '',
         horario: document.getElementById('edit-data_hora') ? document.getElementById('edit-data_hora').value : '',
         categoria: document.getElementById('edit-categoria') ? document.getElementById('edit-categoria').value : '',
-        descricao: document.getElementById('edit-descricao') ? document.getElementById('edit-descricao').value : '',
+        descricao: descricaoFinal,
         local: document.getElementById('edit-local') ? document.getElementById('edit-local').value : '',
         organizador: document.getElementById('edit-organizador') ? document.getElementById('edit-organizador').value : '',
         municipio: document.getElementById('edit-municipio') ? document.getElementById('edit-municipio').value : 'Jacareí',
-        link: document.getElementById('edit-link') ? document.getElementById('edit-link').value.trim() : '',
         anual: document.getElementById('edit-anual') ? document.getElementById('edit-anual').checked : false,
         temporada: document.getElementById('edit-temporada') ? document.getElementById('edit-temporada').checked : false,
         pcd: document.getElementById('edit-pcd') ? document.getElementById('edit-pcd').checked : false,
@@ -443,14 +453,17 @@
         }
       }
 
-      const sessionUserStr = localStorage.getItem('custom_session');
-      if (sessionUserStr) {
-        try {
-          const u = JSON.parse(sessionUserStr);
-          const uid = parseInt(u.id, 10);
-          if (!isNaN(uid)) updates.usuario_id = uid;
-          if (u.email) updates.email_criador = u.email;
-        } catch (e) {}
+      // Só vincula user_id (UUID) ao criar novo evento; tabela 'eventos' não possui colunas usuario_id nem email_criador
+      if (!agenteId) {
+        const sessionUserStr = localStorage.getItem('custom_session');
+        if (sessionUserStr) {
+          try {
+            const u = JSON.parse(sessionUserStr);
+            if (u.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(u.id))) {
+              updates.user_id = u.id;
+            }
+          } catch (e) {}
+        }
       }
 
       let error;
