@@ -151,6 +151,157 @@
       }
     });
 
+    const MESES_CURTOS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+    const MESES_PREFIXOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function normalizarMes(textoMes) {
+      if (!textoMes) return null;
+      const clean = textoMes.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\./g, '').trim();
+      const idx = MESES_PREFIXOS.findIndex(m => clean.startsWith(m));
+      return idx !== -1 ? MESES_CURTOS[idx] : null;
+    }
+
+    function formatarBadgeData(ev) {
+      const rawData = String(ev.data || ev.data_hora || '').trim();
+      const rawHorario = String(ev.horario || '').trim();
+      const combinado = [rawData, rawHorario && rawHorario !== rawData ? rawHorario : ''].filter(Boolean).join(' ').trim();
+
+      const isAnual = Boolean(ev.anual) || /\banual\b/i.test(combinado);
+
+      // Extrair horário (ex: 14h30, 14h, 19:30, 09h00)
+      const timeMatch = combinado.match(/(?:(?:às|as)\s*)?(\d{1,2})\s*(?:h|:)\s*(\d{2})?\b/i);
+      let horario = '';
+      if (timeMatch) {
+        const hh = timeMatch[1].padStart(2, '0');
+        const mm = timeMatch[2] || '';
+        horario = mm ? `${hh}h${mm}` : `${hh}h`;
+      }
+
+      // Extrair ano (4 dígitos)
+      const yearMatch = combinado.match(/\b(20\d{2})\b/);
+      const ano = yearMatch ? yearMatch[1] : '';
+
+      // Limpar "(Anual)" e pontuação final para facilitar o parsing
+      const limpo = rawData
+        .replace(/\(?\s*anual\s*\)?/gi, '')
+        .replace(/\.$/, '')
+        .trim();
+
+      let topo = '';
+      let principal = '';
+      let detalhes = [];
+
+      // 1. Intervalo entre dois meses: "28 de Out. a 02 de Nov."
+      const rangeDoisMeses = limpo.match(/(\d{1,2})\s*(?:de\s+)?([a-zçãõáéíóú]+\.?)\s*(?:a|até|-|–|e)\s*(\d{1,2})\s*(?:de\s+)?([a-zçãõáéíóú]+\.?)/i);
+      if (rangeDoisMeses) {
+        const m1 = normalizarMes(rangeDoisMeses[2]);
+        const m2 = normalizarMes(rangeDoisMeses[4]);
+        if (m1 && m2) {
+          topo = m1 === m2 ? m1 : `${m1} – ${m2}`;
+          principal = `${rangeDoisMeses[1]} a ${rangeDoisMeses[3]}`;
+        }
+      }
+
+      // 2. Intervalo no mesmo mês: "14 e 15 de Novembro de 2026" ou "Entre os dias 4 e 15 de novembro"
+      if (!principal) {
+        const rangeMesmoMes = limpo.match(/(?:entre\s+os\s+dias\s+|dias?\s+)?(\d{1,2})\s*(e|a|até|-|–)\s*(\d{1,2})\s*(?:de\s+)?([a-zçãõáéíóú]+\.?)/i);
+        if (rangeMesmoMes) {
+          const mes = normalizarMes(rangeMesmoMes[4]);
+          if (mes) {
+            const d1 = rangeMesmoMes[1];
+            const sep = rangeMesmoMes[2].toLowerCase() === 'e' && !/entre\s+os\s+dias/i.test(limpo) ? ' e ' : ' a ';
+            const d2 = rangeMesmoMes[3];
+            topo = mes;
+            principal = `${d1}${sep}${d2}`;
+          }
+        }
+      }
+
+      // 3. Data ISO: "2026-11-19"
+      if (!principal) {
+        const isoMatch = limpo.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+        if (isoMatch) {
+          const mIdx = parseInt(isoMatch[2], 10) - 1;
+          if (mIdx >= 0 && mIdx < 12) {
+            topo = MESES_CURTOS[mIdx];
+            principal = String(parseInt(isoMatch[3], 10)).padStart(2, '0');
+          }
+        }
+      }
+
+      // 4. Data numérica BR: "19/09/2026" ou "19/09"
+      if (!principal) {
+        const brNumMatch = limpo.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+        if (brNumMatch) {
+          const mIdx = parseInt(brNumMatch[2], 10) - 1;
+          if (mIdx >= 0 && mIdx < 12) {
+            topo = MESES_CURTOS[mIdx];
+            principal = String(parseInt(brNumMatch[1], 10)).padStart(2, '0');
+          }
+        }
+      }
+
+      // 5. Data textual simples: "19 de Set. às 14h30"
+      if (!principal) {
+        const textDateMatch = limpo.match(/(\d{1,2})\s*(?:de\s+)?([a-zçãõáéíóú]+\.?)/i);
+        if (textDateMatch) {
+          const mes = normalizarMes(textDateMatch[2]);
+          if (mes) {
+            topo = mes;
+            principal = String(parseInt(textDateMatch[1], 10)).padStart(2, '0');
+          }
+        }
+      }
+
+      // 6. Apenas horário (ex: "19:30")
+      if (!principal && horario && limpo.replace(/\d{1,2}\s*(?:h|:)\s*\d{0,2}/i, '').replace(/^(?:às|as)\s*/i, '').trim() === '') {
+        topo = 'HORÁRIO';
+        principal = horario;
+        horario = '';
+      }
+
+      // 7. Apenas mês/ano ou texto livre (sem cortar no meio nem repetir)
+      if (!principal) {
+        const mesLivre = limpo.match(/\b(janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\.?\b/i);
+        if (mesLivre) {
+          topo = ano || 'DATA';
+          principal = normalizarMes(mesLivre[1]) || limpo;
+        } else {
+          topo = 'DATA';
+          principal = limpo || 'Em breve';
+        }
+      }
+
+      if (horario && !principal.toLowerCase().includes(horario.toLowerCase()) && !principal.includes(horario.replace('h', ':'))) {
+        detalhes.push(horario);
+      }
+      if (ano && topo !== ano && !principal.includes(ano)) {
+        detalhes.push(ano);
+      }
+
+      let principalClass = 'text-sm font-bold text-foreground leading-snug';
+      if (/^\d{1,2}$/.test(principal)) {
+        principalClass = 'text-2xl md:text-3xl font-display font-extrabold text-foreground leading-none tracking-tight';
+      } else if (principal.length <= 8) {
+        principalClass = 'text-lg md:text-xl font-display font-extrabold text-foreground leading-tight tracking-tight whitespace-nowrap';
+      }
+
+      const tooltipAttr = rawData ? ` title="${escapeHtml(rawData)}"` : '';
+
+      return `
+        <div class="w-full md:w-32 shrink-0 text-center md:border-r border-border md:pr-5 flex flex-col items-center justify-center py-2.5 px-3 md:py-1 md:px-0 bg-muted/40 md:bg-transparent rounded-lg md:rounded-none"${tooltipAttr}>
+          <span class="text-[11px] font-bold text-primary uppercase tracking-wider leading-none mb-1.5">${escapeHtml(topo)}</span>
+          <span class="${principalClass}">${escapeHtml(principal)}</span>
+          ${detalhes.length > 0 ? `<span class="text-xs font-medium text-muted-foreground mt-1.5 leading-tight">${escapeHtml(detalhes.join(' • '))}</span>` : ''}
+          ${isAnual ? `<span class="mt-1.5 inline-block text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-primary/10 text-primary">Anual</span>` : ''}
+        </div>
+      `;
+    }
+
     function parseDateBR(dateStr) {
       if (!dateStr) return null;
       const str = String(dateStr).toLowerCase().trim();
@@ -234,33 +385,22 @@
         container.innerHTML = '';
         eventos.forEach((ev, idx) => {
           const nomeEvento = ev.nome || ev.titulo || 'Evento Cultural';
-          const dataTexto = ev.data || ev.data_hora || 'Em breve';
           const localTexto = ev.local || 'Local a confirmar';
           const descTexto = ev.descricao || 'Sem descrição detalhada.';
-          
-          let dateBadgePrimary = dataTexto;
-          let dateBadgeSecondary = 'Evento';
-          const parts = dataTexto.split(' ');
-          if (parts.length >= 2) {
-            dateBadgePrimary = parts.slice(0, 2).join(' ');
-            dateBadgeSecondary = ev.horario || 'Confira';
-          }
+          const dateBadgeHtml = formatarBadgeData(ev);
 
           container.innerHTML += `
             <div class="flex flex-col md:flex-row gap-4 p-5 rounded-xl border border-border bg-card hover:border-primary hover:shadow-soft transition-all duration-300">
-              <div class="w-full md:w-28 text-center md:border-r border-border md:pr-4 flex flex-col justify-center py-2 bg-muted/40 md:bg-transparent rounded-lg md:rounded-none">
-                <span class="text-sm font-bold text-primary uppercase">${dateBadgePrimary}</span>
-                <span class="text-sm font-semibold text-foreground mt-0.5">${dateBadgeSecondary}</span>
-              </div>
+              ${dateBadgeHtml}
               <div class="flex-1">
                 <div class="inline-block text-[11px] font-bold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded mb-1.5">
-                  ${ev.categoria || 'Cultura'}
+                  ${escapeHtml(ev.categoria || 'Cultura')}
                 </div>
-                <h4 class="text-lg font-bold text-foreground mb-1">${nomeEvento}</h4>
-                <p class="text-sm text-muted-foreground mb-3 line-clamp-2">${descTexto}</p>
+                <h4 class="text-lg font-bold text-foreground mb-1">${escapeHtml(nomeEvento)}</h4>
+                <p class="text-sm text-muted-foreground mb-3 line-clamp-2">${escapeHtml(descTexto)}</p>
                 <div class="flex items-center gap-2 text-xs text-muted-foreground font-medium">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                  ${localTexto}
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary shrink-0"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <span>${escapeHtml(localTexto)}</span>
                 </div>
               </div>
               <div class="flex items-center md:pl-4 mt-2 md:mt-0">
