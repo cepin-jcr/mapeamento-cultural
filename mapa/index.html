@@ -783,54 +783,11 @@
             }
           }, beforeLabelsId);
 
-          // 6. Fonte GeoJSON de Pontos Culturais com Clustering Nativo
+          // 6. Fonte GeoJSON de Pontos Culturais (sem clustering por proximidade; 1 bolinha por endereço exato)
           map.addSource('pontos-culturais', {
             type: 'geojson',
             data: { type: 'FeatureCollection', features: [] },
-            cluster: true,
-            clusterMaxZoom: 14,
-            clusterRadius: 48
-          });
-
-          // Círculos de Agrupamento (Clusters)
-          map.addLayer({
-            id: 'clusters',
-            type: 'circle',
-            source: 'pontos-culturais',
-            filter: ['has', 'point_count'],
-            paint: {
-              'circle-color': [
-                'step', ['get', 'point_count'],
-                '#ef7a40', 10,
-                '#d95f26', 30,
-                '#b83b5e'
-              ],
-              'circle-radius': [
-                'step', ['get', 'point_count'],
-                17, 10,
-                22, 30,
-                27
-              ],
-              'circle-stroke-width': 3,
-              'circle-stroke-color': '#ffffff',
-              'circle-opacity': 0.94
-            }
-          });
-
-          // Contagem numérica nos Clusters
-          map.addLayer({
-            id: 'cluster-count',
-            type: 'symbol',
-            source: 'pontos-culturais',
-            filter: ['has', 'point_count'],
-            layout: {
-              'text-field': '{point_count_abbreviated}',
-              'text-size': 12,
-              'text-font': ['Noto Sans Bold']
-            },
-            paint: {
-              'text-color': '#ffffff'
-            }
+            cluster: false
           });
 
           // Anel externo sutil para pontos em destaque (target / selecionado)
@@ -838,7 +795,7 @@
             id: 'unclustered-point-highlight',
             type: 'circle',
             source: 'pontos-culturais',
-            filter: ['all', ['!', ['has', 'point_count']], ['==', ['get', 'isTarget'], true]],
+            filter: ['==', ['get', 'isTarget'], true],
             paint: {
               'circle-color': '#E31C23',
               'circle-radius': 15,
@@ -851,7 +808,6 @@
             id: 'unclustered-point',
             type: 'circle',
             source: 'pontos-culturais',
-            filter: ['!', ['has', 'point_count']],
             paint: {
               'circle-color': [
                 'case',
@@ -866,32 +822,32 @@
               'circle-radius': [
                 'case',
                 ['boolean', ['get', 'isTarget'], false], 10,
-                7.5
+                ['>', ['get', 'itemCount'], 1], 9.5,
+                7
               ],
-              'circle-stroke-width': 2.5,
+              'circle-stroke-width': 2.2,
               'circle-stroke-color': '#ffffff'
             }
           });
 
-          // Clique em Cluster -> expande com zoom suave
-          map.on('click', 'clusters', async (e) => {
-            const features = map.queryRenderedFeatures(e.point, { layers: ['clusters'] });
-            if (!features.length) return;
-            const clusterId = features[0].properties.cluster_id;
-            const source = map.getSource('pontos-culturais');
-            try {
-              const zoom = await source.getClusterExpansionZoom(clusterId);
-              map.easeTo({
-                center: features[0].geometry.coordinates,
-                zoom: Math.min(zoom + 0.6, 17),
-                duration: 500
-              });
-            } catch (err) {
-              console.warn('Erro ao expandir cluster:', err);
+          // Indicador discreto quando há mais de 1 item exatamente no mesmo local/endereço
+          map.addLayer({
+            id: 'same-location-count',
+            type: 'symbol',
+            source: 'pontos-culturais',
+            filter: ['>', ['get', 'itemCount'], 1],
+            layout: {
+              'text-field': ['to-string', ['get', 'itemCount']],
+              'text-size': 10,
+              'text-font': ['Noto Sans Bold'],
+              'text-allow-overlap': true
+            },
+            paint: {
+              'text-color': '#ffffff'
             }
           });
 
-          // Clique em Ponto Individual -> abre popup e atualiza Card de Vocação Cultural
+          // Clique em Ponto -> abre popup e atualiza Card de Vocação Cultural
           map.on('click', 'unclustered-point', (e) => {
             const feature = e.features && e.features[0];
             if (!feature) return;
@@ -913,10 +869,8 @@
             }
           });
 
-          ['clusters', 'unclustered-point'].forEach(layerId => {
-            map.on('mouseenter', layerId, () => { map.getCanvas().style.cursor = 'pointer'; });
-            map.on('mouseleave', layerId, () => { map.getCanvas().style.cursor = ''; });
-          });
+          map.on('mouseenter', 'unclustered-point', () => { map.getCanvas().style.cursor = 'pointer'; });
+          map.on('mouseleave', 'unclustered-point', () => { map.getCanvas().style.cursor = ''; });
 
           mapReady = true;
           resolve();
@@ -1145,6 +1099,7 @@
               iconType: grp.iconType,
               municipio: grp.municipio,
               isTarget: grp.isTarget,
+              itemCount: grp.items.length,
               htmlContent: grp.items.join('<hr class="my-3 border-border/50">')
             }
           };
@@ -1203,14 +1158,37 @@
         }
       }
 
-      function addRawItem(lat, lng, htmlContent, isTarget, color = 'hsl(var(--primary))', iconType = 'espaco', municipio = 'Jacareí', categoria = '', areaExtra = '', searchText = '') {
-        let pLat = parseFloat(String(lat).replace(',', '.'));
-        let pLng = parseFloat(String(lng).replace(',', '.'));
-        if (isNaN(pLat) || isNaN(pLng)) {
-          const coords = getCidadeCoords(municipio);
-          pLat = coords[0];
-          pLng = coords[1];
+      // Valida se um registro possui endereço/local físico real (remove vazios, online, genéricos ou inválidos)
+      const CIDADES_NORM_SET = new Set(Object.keys(CIDADES_COORDS).map(c => normalizeStr(c)));
+      function temEnderecoValido(endereco, nome = '', tipo = 'agente') {
+        if (!endereco) return false;
+        const raw = String(endereco).trim();
+        if (raw.length < 4) return false;
+
+        const norm = normalizeStr(raw);
+        if (/prefiro\s*nao\s*informar|nao\s*informad|sem\s*endereco|a\s*confirmar|a\s*definir/.test(norm)) return false;
+        if (/servico\s*prestado|em\s*diferentes\s*pontos|itinerante/.test(norm)) return false;
+        if (/\bonline\b|google\s*meet|\bzoom\b|youtube|instagram|facebook|whatsapp|site:|https?:\/\/|www\.|^@/.test(norm)) return false;
+
+        // Se o "endereço" é apenas o nome da cidade (ex: "São José dos Campos" em evento sem local específico)
+        const cleanCity = norm.replace(/[\s\-\/,]+sp\b/g, '').replace(/\bbrasil\b/g, '').trim();
+        if (CIDADES_NORM_SET.has(cleanCity)) return false;
+
+        // Evitar casos onde colocaram o próprio nome no campo endereço (sem número nem logradouro)
+        if (tipo === 'agente' && nome) {
+          const nomeTokens = normalizeStr(nome).split(/\s+/).filter(t => t.length >= 3);
+          const temLogradouroOuNum = /\d|\b(rua|r\.|av|avenida|praca|pca|estrada|estr|alameda|travessa|rodovia|bairro|jd|jardim|vila|parque|pq|conjunto|residencial|centro)\b/.test(norm);
+          if (!temLogradouroOuNum && nomeTokens.length >= 2 && nomeTokens.every(t => norm.includes(t))) {
+            return false;
+          }
         }
+        return true;
+      }
+
+      function addRawItem(lat, lng, htmlContent, isTarget, color = 'hsl(var(--primary))', iconType = 'espaco', municipio = 'Jacareí', categoria = '', areaExtra = '', searchText = '') {
+        const pLat = parseFloat(String(lat).replace(',', '.'));
+        const pLng = parseFloat(String(lng).replace(',', '.'));
+        if (isNaN(pLat) || isNaN(pLng)) return;
         allRawItems.push({
           lat: pLat,
           lng: pLng,
@@ -1553,10 +1531,7 @@
           ]);
 
           if (resEspacos && resEspacos.data && resEspacos.data.length > 0) {
-            const dbEspacos = resEspacos.data;
-            const dbNames = new Set(dbEspacos.map(e => (e.nome || '').trim().toLowerCase()));
-            const extraMock = MOCK_ESPACOS.filter(m => !dbNames.has(m.nome.trim().toLowerCase()));
-            espacosList = [...dbEspacos, ...extraMock];
+            espacosList = resEspacos.data;
           }
           if (resEventos && resEventos.data && !resEventos.error) {
             eventosList = resEventos.data;
@@ -1571,7 +1546,7 @@
 
       let hasTargetSpace = false;
 
-      // Adicionar Marcadores de Espaços
+      // Adicionar Marcadores de Espaços (apenas com endereço físico e coordenadas válidas)
       espacosList.forEach(esp => {
         let lat = esp.lat ? parseFloat(String(esp.lat).replace(',', '.')) : null;
         let lng = esp.lng ? parseFloat(String(esp.lng).replace(',', '.')) : null;
@@ -1581,22 +1556,24 @@
           lng = targetLng;
         }
 
-        const muni = esp.municipio || 'Jacareí';
-        const coords = getCidadeCoords(muni);
-        const isFar = (lat && lng) ? (getDistanceKm(lat, lng, coords[0], coords[1]) > 20) : false;
-
-        // Fallback de coordenadas para garantir que todo espaço apareça no mapa em sua cidade correta
-        if (!lat || !lng || isNaN(lat) || isNaN(lng) || isFar) {
-          const hash = ((esp.id || 1) * 41 + (esp.nome || '').length) % 100;
-          lat = coords[0] + (hash - 50) * 0.0003;
-          lng = coords[1] + ((hash * 7) % 100 - 50) * 0.0003;
-        }
-
         const isTarget = Boolean(
           (targetEspacoId && String(esp.id) === String(targetEspacoId)) ||
           (targetNome && esp.nome && esp.nome.toLowerCase() === targetNome) ||
-          (targetLat && targetLng && Math.abs(lat - targetLat) < 0.0005 && Math.abs(lng - targetLng) < 0.0005)
+          (targetLat && targetLng && lat && lng && Math.abs(lat - targetLat) < 0.0005 && Math.abs(lng - targetLng) < 0.0005)
         );
+
+        if (!isTarget && !temEnderecoValido(esp.endereco, esp.nome, 'espaco')) {
+          return;
+        }
+
+        const muni = esp.municipio || 'Jacareí';
+        const coords = getCidadeCoords(muni);
+        const isFar = (lat && lng) ? (getDistanceKm(lat, lng, coords[0], coords[1]) > 40) : false;
+
+        if (!lat || !lng || isNaN(lat) || isNaN(lng) || isFar) {
+          return;
+        }
+
         if (isTarget) hasTargetSpace = true;
 
         const categoria = esp.categoria || esp.tipo || 'Espaço Cultural';
@@ -1640,8 +1617,13 @@
         addRawItem(targetLat, targetLng, popupContent, true, '#E31C23', 'espaco', muniAlvo, 'Espaço Cultural', '', `${nomeAlvo} ${muniAlvo}`);
       }
 
-      // Adicionar Marcadores de Eventos
+      // Adicionar Marcadores de Eventos (apenas eventos com local físico especificado e coordenadas válidas)
       eventosList.forEach(ev => {
+        const nomeEvento = ev.nome || ev.titulo || 'Evento Cultural';
+        if (!temEnderecoValido(ev.local, nomeEvento, 'evento')) {
+          return;
+        }
+
         let lat = ev.lat ? parseFloat(String(ev.lat).replace(',', '.')) : null;
         let lng = ev.lng ? parseFloat(String(ev.lng).replace(',', '.')) : null;
         let muni = ev.municipio || 'Jacareí';
@@ -1657,19 +1639,15 @@
           }
         }
 
-        // Fallback para centróide da cidade com ligeira dispersão determinística
         const coords = getCidadeCoords(muni);
-        const isFar = (lat && lng) ? (getDistanceKm(lat, lng, coords[0], coords[1]) > 25) : false;
+        const isFar = (lat && lng) ? (getDistanceKm(lat, lng, coords[0], coords[1]) > 40) : false;
         if (!lat || !lng || isNaN(lat) || isNaN(lng) || isFar) {
-          const hash = ((ev.id || 1) * 37 + (ev.nome || ev.titulo || '').length) % 100;
-          lat = coords[0] + (hash - 50) * 0.0003;
-          lng = coords[1] + ((hash * 7) % 100 - 50) * 0.0003;
+          return;
         }
 
         const cat = ev.categoria || 'Evento Cultural';
-        const nomeEvento = ev.nome || ev.titulo || 'Evento Cultural';
         const dataExibicao = ev.data_hora || (ev.data ? (ev.data + (ev.horario ? ' • ' + ev.horario : '')) : 'Consulte datas');
-        const localExibicao = ev.local || 'Local cultural a confirmar';
+        const localExibicao = ev.local;
 
         const popupContent = `
           <div class="p-1">
@@ -1698,32 +1676,34 @@
         addRawItem(lat, lng, popupContent, false, '#ec4899', 'evento', muni, cat, ev.descricao || '', searchText);
       });
 
-      // Funções para Agentes Culturais
+      // Funções para Agentes Culturais (apenas com endereço físico e coordenadas válidas)
       const addedSlugs = new Set();
+      const addedAgentFingerprints = new Set();
       const addAgentToMap = (nome, endereco, lat, lng, slug, categoria, municipio, areaExtra) => {
         if (!slug || addedSlugs.has(slug)) return;
-        addedSlugs.add(slug);
+        const nomeSeguro = nome || 'Agente Cultural';
+        if (!temEnderecoValido(endereco, nomeSeguro, 'agente')) return;
 
         const muniText = municipio || 'Jacareí';
-        const cat = categoria || 'Agente Cultural';
-        const nomeSeguro = nome || 'Agente Cultural';
-        const enderecoSeguro = endereco || 'Endereço não informado';
-
         const coords = getCidadeCoords(muniText);
-        let finalLat = lat ? parseFloat(String(lat).replace(',', '.')) : null;
-        let finalLng = lng ? parseFloat(String(lng).replace(',', '.')) : null;
+        const finalLat = lat ? parseFloat(String(lat).replace(',', '.')) : null;
+        const finalLng = lng ? parseFloat(String(lng).replace(',', '.')) : null;
+        const isFar = (finalLat && finalLng) ? (getDistanceKm(finalLat, finalLng, coords[0], coords[1]) > 40) : false;
 
-        // Se não tiver coordenadas válidas ou estiver a mais de 20km do município declarado
-        const isFar = (finalLat && finalLng) ? (getDistanceKm(finalLat, finalLng, coords[0], coords[1]) > 20) : false;
-
-        // Fallback determinístico de coordenadas caso não tenha ou esteja fora do município
         if (!finalLat || !finalLng || isNaN(finalLat) || isNaN(finalLng) || isFar) {
-          let hash = 0;
-          const str = slug || nomeSeguro || '';
-          for (let i = 0; i < str.length; i++) { hash = (hash * 31 + str.charCodeAt(i)) % 1000; }
-          finalLat = coords[0] + ((hash % 100) - 50) * 0.0004;
-          finalLng = coords[1] + (((hash * 3) % 100) - 50) * 0.0004;
+          return;
         }
+
+        // Evita duplicata quando o mesmo agente está no Supabase e no agentes_extra.json com slug diferente
+        const firstWord = normalizeStr(nomeSeguro).split(/\s+/)[0] || '';
+        const fingerprint = `${firstWord}|${finalLat.toFixed(4)},${finalLng.toFixed(4)}`;
+        if (addedAgentFingerprints.has(fingerprint)) return;
+
+        addedSlugs.add(slug);
+        addedAgentFingerprints.add(fingerprint);
+
+        const cat = categoria || 'Agente Cultural';
+        const enderecoSeguro = String(endereco).trim();
 
         const popupContent = `
           <div class="p-1">
